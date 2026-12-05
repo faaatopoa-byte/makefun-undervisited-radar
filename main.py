@@ -209,11 +209,18 @@ def _features(g, drift):
     stay_x_flat = stay * max(0.0, 0.05 - abs(b_b)) * 20.0
     log_fav = math.log(fav + 1.0)
 
-    if b_b > 0:
-        steady = sum(lvl_b * _exp(b_b * min(k, d_pred))
+    # A launch slope fitted from one to three intervals is mostly noise
+    # in quiet and normal weeks: shrink it toward zero in proportion to
+    # the evidence behind it before projecting. In viral weeks the
+    # platform-wide growth makes launch slopes persist, and mature
+    # histories always keep their fitted slope.
+    b_mech = b_b * (hist - 1) / (hist + 2) \
+        if hist <= 4 and drift <= 0.10 else b_b
+    if b_mech > 0:
+        steady = sum(lvl_b * _exp(b_mech * min(k, d_pred))
                      for k in range(1, 31))
     else:
-        steady = sum(lvl_b * _exp(b_b * k) for k in range(1, 31))
+        steady = sum(lvl_b * _exp(b_mech * k) for k in range(1, 31))
     if mx / (med + 1.0) > 6.0:
         tail = {0: 1.6, 1: 0.8, 2: 0.4, 3: 0.2}.get(spike_age, 0.1)
         mech = steady + spike_excess * tail
